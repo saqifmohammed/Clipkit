@@ -16,3 +16,14 @@ class Tests(unittest.TestCase):
  def test_home(self):
   with app.test_client() as c:
    self.assertEqual(c.get('/').status_code,200); self.assertEqual(c.get('/sw.js').status_code,200); self.assertEqual(c.post('/api/jobs',data={}).status_code,400)
+ def test_password_gate(self):
+  import app as m
+  old=m.APP_PASSWORD; m.APP_PASSWORD='s3cret'
+  try:
+   with m.app.test_client() as c:
+    self.assertEqual(c.get('/').status_code,401)
+    self.assertEqual(c.get('/api/jobs/x').status_code,401)
+    self.assertEqual(c.post('/login',data={'password':'wrong'}).status_code,401)
+    self.assertEqual(c.post('/login',data={'password':'s3cret'}).status_code,302)
+    self.assertEqual(c.get('/').status_code,200)
+  finally: m.APP_PASSWORD=old

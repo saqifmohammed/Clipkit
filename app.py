@@ -1,7 +1,7 @@
-import os, re, json, uuid, hashlib, subprocess, threading, time, shutil
+import os, re, json, uuid, hashlib, hmac, subprocess, threading, time, shutil
 from pathlib import Path
 from urllib.parse import urlparse
-from flask import Flask, request, jsonify, send_from_directory, session, abort
+from flask import Flask, request, jsonify, send_from_directory, session, abort, redirect
 import requests
 def load_env(path=Path(__file__).with_name('.env')):
  if not path.exists(): return
@@ -18,6 +18,7 @@ else:
  if not _secret.exists(): _secret.write_text(uuid.uuid4().hex,encoding='utf-8')
  app.secret_key=_secret.read_text(encoding='utf-8').strip()
 BASE='https://api.groq.com/openai/v1'; jobs={}; lock=threading.Lock(); gate=threading.Semaphore(1)
+APP_PASSWORD=os.environ.get('APP_PASSWORD','')
 PREFERRED_MODELS=['qwen/qwen3.8-27b','openai/gpt-oss-120b','openai/gpt-oss-20b','meta-llama/llama-3.3-70b-versatile','allam-2-7b']
 NON_CHAT=('whisper','tts','guard','embed','orpheus','playai','distil')
 _models={}
@@ -168,6 +169,20 @@ def worker(j,opts,key):
 def own(j):
  if j not in jobs or jobs[j]['owner']!=session.get('owner'): abort(404)
  return jobs[j]
+def gate_page(msg=''):
+ return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Clipkit</title><style>body{{margin:0;background:#f5f5ef;color:#182c28;font:16px system-ui;display:grid;place-items:center;min-height:100vh}}form{{background:#fff;border:1px solid #dde2dc;border-radius:20px;padding:28px;width:min(340px,88vw)}}h1{{font-size:30px;letter-spacing:-1.5px;margin:0 0 18px}}input{{font:inherit;width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccd5ce;border-radius:10px;background:#fafbf9}}button{{font:inherit;width:100%;padding:12px;border:0;border-radius:10px;background:#234c40;color:#fff;font-weight:600;margin-top:14px;cursor:pointer}}p{{color:#a33;margin:0 0 12px;font-size:14px}}</style></head><body><form method="post" action="/login"><h1>Clipkit</h1><p>{msg}</p><input type="password" name="password" placeholder="Access password" autofocus required><button>Enter</button></form></body></html>'''
+@app.before_request
+def require_password():
+ if not APP_PASSWORD or session.get('auth') is True: return
+ if request.path in ('/login','/sw.js') or request.path.startswith('/static/'): return
+ if request.path.startswith('/api/'): return jsonify(error='Password required.'),401
+ return gate_page(),401
+@app.post('/login')
+def login():
+ if not APP_PASSWORD: return redirect('/')
+ if hmac.compare_digest(request.form.get('password',''),APP_PASSWORD):
+  session['auth']=True; return redirect('/')
+ return gate_page('Wrong password.'),401
 @app.get("/sw.js")
 def sw(): return app.send_static_file("sw.js")
 @app.get('/')

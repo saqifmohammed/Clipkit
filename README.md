@@ -29,7 +29,25 @@ GitHub Pages only serves static files, so it cannot run this Flask app. The two 
 - **Container image** — the `docker` workflow builds on every push to `main` and publishes to `ghcr.io/saqifmohammed/clipkit` (tags: `main`, `sha-<commit>`, and `v*` on release tags). Pull it on any Docker host: `docker run --rm -p 7860:7860 -v clip-jobs:/app/jobs -e GROQ_API_KEY=gsk_... ghcr.io/saqifmohammed/clipkit:main`. Packages are private by default; make the package public in GitHub settings if you want anonymous pulls.
 - **Codespaces** — open the repo in a Codespace and `.devcontainer` builds the image, installs FFmpeg and starts the app on the forwarded port 7860. Add `GROQ_API_KEY` under *Settings → Codespaces → Secrets* so the key never lives in the repo. A Codespace stops when idle, so this is a personal/private way to reach the app from a phone browser, not permanent hosting.
 
-For a permanent public URL, run the image on a container host (Render, Railway, Fly.io, a VPS). Set `GROQ_API_KEY` and `SECRET_KEY` as secrets there, mount a volume at `/app/jobs`, and put host-level authentication in front of it.
+## Public URL (Render)
+`render.yaml` deploys the same Dockerfile as a Render web service:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/saqifmohammed/Clipkit)
+
+Render asks for the values marked `sync: false` — `GROQ_API_KEY` and `APP_PASSWORD`. The free plan gives `https://clipkit-xxxx.onrender.com` with HTTPS, 512 MB RAM and a sleep after ~15 idle minutes (the next visit takes 30-60 s to wake). There is no persistent disk, so `jobs/` is wiped on every deploy or restart; download files before the service sleeps.
+
+Anyone holding the URL can use the app, so set `APP_PASSWORD` before sharing it. Without that variable the app is completely open. For heavier use, move to a paid instance with a disk mounted at `/app/jobs` and a larger memory limit, since H.264 encoding is the memory-hungry step.
+
+## Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `GROQ_API_KEY` | Enables processing without the key field in the UI. |
+| `APP_PASSWORD` | Optional access password. Unset = no authentication. |
+| `SECRET_KEY` | Flask session signing key; auto-generated and stored in `jobs/.secret` if absent. |
+| `DATA_DIR` | Where job folders live. Defaults to `jobs`. |
+| `GROQ_CHAT_MODEL` | Pin the translation model instead of auto-selecting. |
+| `PORT` | Listen port, default `7860`. |
 
 ## Tests
 `python -m unittest test_app.py`
