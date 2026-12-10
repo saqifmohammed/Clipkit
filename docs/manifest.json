@@ -1,0 +1,14 @@
+{
+  "name": "Clipkit",
+  "short_name": "Clipkit",
+  "description": "Transcribe and translate a clip in your browser with your own Groq key.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f5ef",
+  "theme_color": "#182c28",
+  "icons": [
+    { "src": "icon192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
