@@ -131,7 +131,9 @@ def worker(j,opts,key):
    src=sources[0]; status(j,'Preparing media')
    info=json.loads(run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(src)])); dur=float(info['format']['duration']); video=any(s['codec_type']=='video' for s in info['streams']); 
    if dur>3600: raise RuntimeError('MVP limit: 60 minutes per clip.')
-   if video: run(['ffmpeg','-y','-i',str(src),'-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','fast','-crf','20','-c:a','aac','-movflags','+faststart',str(d/'video.mp4')])
+   if video:
+    cap=os.getenv('MAX_HEIGHT','0'); scale=['-vf',f"scale=-2:'min({cap},ih)'"] if cap.isdigit() and int(cap)>0 else []
+    run(['ffmpeg','-y','-i',str(src),'-map','0:v:0','-map','0:a:0?',*scale,'-c:v','libx264','-preset',os.getenv('X264_PRESET','fast'),'-crf','20','-c:a','aac','-movflags','+faststart',str(d/'video.mp4')])
    else: run(['ffmpeg','-y','-i',str(src),'-vn','-c:a','aac',str(d/'audio.m4a')])
    if opts['mode']=='download': jobs[j]['stage']='Complete'; return
    status(j,'Transcribing with Whisper')

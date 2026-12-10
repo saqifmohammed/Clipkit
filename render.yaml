@@ -15,3 +15,7 @@ services:
         sync: false
       - key: SECRET_KEY
         generateValue: true
+      - key: MAX_HEIGHT
+        value: "720"
+      - key: X264_PRESET
+        value: veryfast

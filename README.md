@@ -47,6 +47,8 @@ Anyone holding the URL can use the app, so set `APP_PASSWORD` before sharing it.
 | `SECRET_KEY` | Flask session signing key; auto-generated and stored in `jobs/.secret` if absent. |
 | `DATA_DIR` | Where job folders live. Defaults to `jobs`. |
 | `GROQ_CHAT_MODEL` | Pin the translation model instead of auto-selecting. |
+| `MAX_HEIGHT` | Downscale output video to at most this height (e.g. `720`). Default `0` keeps the source resolution. |
+| `X264_PRESET` | libx264 preset. Default `fast`; `veryfast` lowers memory use on small instances. |
 | `PORT` | Listen port, default `7860`. |
 
 ## Tests
