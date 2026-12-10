@@ -34,19 +34,27 @@ GitHub Pages only serves static files, so it cannot run this Flask app. The two 
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/saqifmohammed/Clipkit)
 
-Render asks for the values marked `sync: false` — `GROQ_API_KEY` and `APP_PASSWORD`. The free plan gives `https://clipkit-xxxx.onrender.com` with HTTPS, 512 MB RAM and a sleep after ~15 idle minutes (the next visit takes 30-60 s to wake). There is no persistent disk, so `jobs/` is wiped on every deploy or restart; download files before the service sleeps.
+The blueprint deploys in **bring-your-own-key** mode: no `GROQ_API_KEY` is set on the server, so each visitor pastes their own key, which is used only for their own jobs and never stored. That means a public URL costs the operator nothing in Groq usage. Render free gives `https://clipkit-xxxx.onrender.com` with HTTPS, 512 MB RAM and a sleep after ~15 idle minutes (the next visit takes 30-60 s to wake). There is no persistent disk, so `jobs/` is wiped on every deploy or restart.
 
-Anyone holding the URL can use the app, so set `APP_PASSWORD` before sharing it. Without that variable the app is completely open. For heavier use, move to a paid instance with a disk mounted at `/app/jobs` and a larger memory limit, since H.264 encoding is the memory-hungry step.
+Free-plan defaults in the blueprint: 720p output cap, `veryfast` x264 preset, 20 minute clips, 6 jobs per hour per session, and job folders deleted after 3 hours. Raise them as your instance grows. Anyone holding the URL can use the app to burn *their own* quota; leaving `GROQ_API_KEY` unset is what keeps your key out of it. Set `APP_PASSWORD` too if you want the instance private instead.
+
+## Bring your own key
+- If `GROQ_API_KEY` is set in the environment, it is used for every job and visitors do not need one.
+- If it is not set, the browser requires a key. It is kept in `sessionStorage` (per tab), sent only with that job's request, and never written to disk, logs or the job metadata.
+- `POST /api/key` checks a key against Groq's model list so the UI can confirm it before a long job starts. The key is not echoed back.
 
 ## Environment variables
 
 | Variable | Purpose |
 |---|---|
-| `GROQ_API_KEY` | Enables processing without the key field in the UI. |
+| `GROQ_API_KEY` | Optional server-side key. Unset it to run in public bring-your-own-key mode. |
 | `APP_PASSWORD` | Optional access password. Unset = no authentication. |
 | `SECRET_KEY` | Flask session signing key; auto-generated and stored in `jobs/.secret` if absent. |
 | `DATA_DIR` | Where job folders live. Defaults to `jobs`. |
 | `GROQ_CHAT_MODEL` | Pin the translation model instead of auto-selecting. |
+| `MAX_MINUTES` | Longest accepted clip, default `60`. |
+| `MAX_JOBS_PER_HOUR` | Per-session job cap, default `20`. |
+| `JOB_TTL_HOURS` | Delete finished job folders older than this, default `6`; `0` disables. |
 | `MAX_HEIGHT` | Downscale output video to at most this height (e.g. `720`). Default `0` keeps the source resolution. |
 | `X264_PRESET` | libx264 preset. Default `fast`; `veryfast` lowers memory use on small instances. |
 | `PORT` | Listen port, default `7860`. |

@@ -19,6 +19,29 @@ else:
  app.secret_key=_secret.read_text(encoding='utf-8').strip()
 BASE='https://api.groq.com/openai/v1'; jobs={}; lock=threading.Lock(); gate=threading.Semaphore(1)
 APP_PASSWORD=os.environ.get('APP_PASSWORD','')
+SERVER_KEY=os.environ.get('GROQ_API_KEY','')
+MAX_MINUTES=float(os.environ.get('MAX_MINUTES','60'))
+MAX_JOBS_PER_HOUR=int(os.environ.get('MAX_JOBS_PER_HOUR','20'))
+recent={}
+KEY_RE=re.compile(r'^gsk_[A-Za-z0-9_\-]{20,}$')
+def key_ok(k): return bool(KEY_RE.match(k or ''))
+JOB_TTL_HOURS=float(os.environ.get('JOB_TTL_HOURS','6'))
+def sweep():
+ if JOB_TTL_HOURS<=0: return
+ cutoff=time.time()-JOB_TTL_HOURS*3600
+ for jd in ROOT.iterdir():
+  if not jd.is_dir(): continue
+  meta=jobs.get(jd.name)
+  if meta and meta.get('stage') not in ('Complete','Failed'): continue
+  try:
+   if jd.stat().st_mtime<cutoff: shutil.rmtree(jd,ignore_errors=True); jobs.pop(jd.name,None)
+  except OSError: pass
+def allow_job(owner):
+ now=time.time()
+ with lock:
+  hits=[t for t in recent.get(owner,[]) if now-t<3600]
+  if len(hits)>=MAX_JOBS_PER_HOUR: recent[owner]=hits; return False
+  hits.append(now); recent[owner]=hits; return True
 PREFERRED_MODELS=['qwen/qwen3.8-27b','openai/gpt-oss-120b','openai/gpt-oss-20b','meta-llama/llama-3.3-70b-versatile','allam-2-7b']
 NON_CHAT=('whisper','tts','guard','embed','orpheus','playai','distil')
 _models={}
@@ -130,7 +153,7 @@ def worker(j,opts,key):
    if not sources: raise RuntimeError('No media retrieved. Try importing a local file.')
    src=sources[0]; status(j,'Preparing media')
    info=json.loads(run(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(src)])); dur=float(info['format']['duration']); video=any(s['codec_type']=='video' for s in info['streams']); 
-   if dur>3600: raise RuntimeError('MVP limit: 60 minutes per clip.')
+   if dur>MAX_MINUTES*60: raise RuntimeError(f'Limit: {int(MAX_MINUTES)} minutes per clip.')
    if video:
     cap=os.getenv('MAX_HEIGHT','0'); scale=['-vf',f"scale=-2:'min({cap},ih)'"] if cap.isdigit() and int(cap)>0 else []
     run(['ffmpeg','-y','-i',str(src),'-map','0:v:0','-map','0:a:0?',*scale,'-c:v','libx264','-preset',os.getenv('X264_PRESET','fast'),'-crf','20','-c:a','aac','-movflags','+faststart',str(d/'video.mp4')])
@@ -191,16 +214,30 @@ def sw(): return app.send_static_file("sw.js")
 def home():
  if 'owner' not in session: session['owner']=uuid.uuid4().hex
  return app.send_static_file('index.html')
+@app.get('/api/config')
+def config():
+ return jsonify(has_server_key=bool(SERVER_KEY),max_minutes=MAX_MINUTES,max_jobs=MAX_JOBS_PER_HOUR,password=bool(APP_PASSWORD))
+@app.post('/api/key')
+def check_key():
+ k=request.form.get('key','').strip()
+ if not key_ok(k): return jsonify(ok=False,error='That does not look like a Groq key. It starts with gsk_.'),400
+ try: r=requests.get(BASE+'/models',headers={'Authorization':'Bearer '+k},timeout=20)
+ except requests.RequestException: return jsonify(ok=True,note='Format looks valid; Groq could not be reached to confirm.')
+ if r.status_code in (401,403): return jsonify(ok=False,error='Groq rejected this key.'),400
+ if not r.ok: return jsonify(ok=False,error=f'Groq returned HTTP {r.status_code}.'),400
+ return jsonify(ok=True,models=len(r.json().get('data',[])))
 @app.post('/api/jobs')
 def create():
  if 'owner' not in session: abort(403)
- key=os.environ.get('GROQ_API_KEY') or request.form.get('key',''); url=request.form.get('url','').strip(); f=request.files.get('file'); mode=request.form.get('mode','process'); lang=request.form.get('language','auto'); output=request.form.get('output','en')
+ key=SERVER_KEY or request.form.get('key','').strip(); url=request.form.get('url','').strip(); f=request.files.get('file'); mode=request.form.get('mode','process'); lang=request.form.get('language','auto'); output=request.form.get('output','en')
  if mode not in ('process','download') or lang not in ('auto','ar','en') or output not in ('en','ar','both','original'): return jsonify(error='Invalid configuration'),400
  if bool(url)==bool(f): return jsonify(error='Provide one link or file.'),400
  if url and (not valid_url(url) or not request.form.get('permission')): return jsonify(error='Use an authorised HTTPS link from a supported platform.'),400
  if url and is_telegram(url) and not telegram_post(url): return jsonify(error='Telegram links must be public post URLs like https://t.me/channel/123. Private /c/ links and invite links are not supported.'),400
- if mode=='process' and not key: return jsonify(error='Groq API key required.'),400
- j=uuid.uuid4().hex; d=ROOT/j; d.mkdir()
+ if mode=='process' and not key: return jsonify(error='Add your Groq API key. It is used only for your own jobs.'),400
+ if key and not key_ok(key): return jsonify(error='That does not look like a Groq key. It starts with gsk_.'),400
+ if not allow_job(session['owner']): return jsonify(error=f'Limit reached: {MAX_JOBS_PER_HOUR} jobs per hour. Try again later.'),429
+ sweep(); j=uuid.uuid4().hex; d=ROOT/j; d.mkdir()
  if f: f.save(d/'source.upload')
  jobs[j]={'owner':session['owner'],'stage':'Queued','error':None}; threading.Thread(target=worker,args=(j,{'url':url,'mode':mode,'language':lang,'output':output,'islamic':request.form.get('islamic')=='on'},key),daemon=True).start(); return jsonify(id=j)
 @app.get('/api/jobs/<j>')

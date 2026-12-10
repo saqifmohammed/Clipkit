@@ -27,3 +27,27 @@ class Tests(unittest.TestCase):
     self.assertEqual(c.post('/login',data={'password':'s3cret'}).status_code,302)
     self.assertEqual(c.get('/').status_code,200)
   finally: m.APP_PASSWORD=old
+ def test_key_format(self):
+  import app as m
+  self.assertTrue(m.key_ok('gsk_'+'a'*32))
+  self.assertFalse(m.key_ok('sk_'+'a'*32))
+  self.assertFalse(m.key_ok(''))
+ def test_byok_requires_key(self):
+  import app as m
+  old=(m.SERVER_KEY,m.MAX_JOBS_PER_HOUR); m.SERVER_KEY=''; m.MAX_JOBS_PER_HOUR=50
+  try:
+   with m.app.test_client() as c:
+    c.get('/')
+    r=c.post('/api/jobs',data={'mode':'process','url':'https://youtu.be/abc','permission':'on'})
+    self.assertEqual(r.status_code,400); self.assertIn(b'Groq API key',r.data)
+    r=c.post('/api/jobs',data={'mode':'process','url':'https://youtu.be/abc','permission':'on','key':'gsk_short'})
+    self.assertEqual(r.status_code,400); self.assertIn(b'gsk_',r.data)
+    r=c.post('/api/key',data={'key':'nope'})
+    self.assertEqual(r.status_code,400)
+  finally: m.SERVER_KEY,m.MAX_JOBS_PER_HOUR=old
+ def test_rate_limit(self):
+  import app as m
+  old=m.MAX_JOBS_PER_HOUR; m.MAX_JOBS_PER_HOUR=1; m.recent.clear()
+  try:
+   self.assertTrue(m.allow_job('unit')); self.assertFalse(m.allow_job('unit'))
+  finally: m.MAX_JOBS_PER_HOUR=old; m.recent.clear()
