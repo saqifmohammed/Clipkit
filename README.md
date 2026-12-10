@@ -4,7 +4,10 @@ Personal mobile-friendly web app using Groq-hosted Whisper Large V3 and Qwen 3.8
 Two builds live in this repo:
 
 - **Server build** (`app.py`, Flask + FFmpeg) — local files, YouTube/Instagram/X links and public Telegram posts, YOLO-free, chunked transcription for long clips, MP4 export. Run it locally or deploy it from `render.yaml`.
-- **Browser build** (`docs/`) — deployed at https://saqifmohammed.github.io/Clipkit/ via GitHub Pages. Everything runs in the tab with your own Groq key; no server, nothing stored. Local files only, 25 MB cap, no link imports, SRT output only.
+- **Browser build** (`docs/`) — everything runs in the tab with your own Groq key; no server, nothing stored. Local files only, 25 MB cap, no link imports, SRT output only. Served from three static hosts, all the same files:
+  - GitHub Pages: <https://saqifmohammed.github.io/Clipkit/>
+  - Vercel: <https://clipkit-alpha.vercel.app> (config: `vercel.json`)
+  - Netlify: <https://clipkit-byok.netlify.app> (config: `netlify.toml`)
 
 ## Run on Windows / Mac / Linux
 1. Install Python 3.10+ and FFmpeg (ensure ffmpeg and ffprobe are on PATH). Install a supported JavaScript runtime such as Deno for YouTube extraction if yt-dlp requires it.
