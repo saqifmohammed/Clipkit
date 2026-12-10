@@ -4,6 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-ENV PORT=7860
+RUN mkdir -p /app/jobs && chmod 777 /app/jobs
+ENV PORT=7860 PYTHONUNBUFFERED=1
 EXPOSE 7860
 CMD ["python","app.py"]
