@@ -2,3 +2,6 @@
 jobs/
 __pycache__/
 *.pyc
+
+# Netlify CLI state
+docs/.netlify/
