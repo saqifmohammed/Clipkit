@@ -21,7 +21,15 @@ Supported hosts: t.me, telegram.me, telegram.dog. Paste a public post URL such a
 
 ## Docker locally
 `docker build -t clip-studio .`
-`docker run --rm -p 7860:7860 -v clip-jobs:/app/jobs clip-studio`
+`docker run --rm -p 7860:7860 -v clip-jobs:/app/jobs -e GROQ_API_KEY=gsk_... clip-studio`
+
+## Hosting it with GitHub
+GitHub Pages only serves static files, so it cannot run this Flask app. The two GitHub-native options are:
+
+- **Container image** — the `docker` workflow builds on every push to `main` and publishes to `ghcr.io/saqifmohammed/clipkit` (tags: `main`, `sha-<commit>`, and `v*` on release tags). Pull it on any Docker host: `docker run --rm -p 7860:7860 -v clip-jobs:/app/jobs -e GROQ_API_KEY=gsk_... ghcr.io/saqifmohammed/clipkit:main`. Packages are private by default; make the package public in GitHub settings if you want anonymous pulls.
+- **Codespaces** — open the repo in a Codespace and `.devcontainer` builds the image, installs FFmpeg and starts the app on the forwarded port 7860. Add `GROQ_API_KEY` under *Settings → Codespaces → Secrets* so the key never lives in the repo. A Codespace stops when idle, so this is a personal/private way to reach the app from a phone browser, not permanent hosting.
+
+For a permanent public URL, run the image on a container host (Render, Railway, Fly.io, a VPS). Set `GROQ_API_KEY` and `SECRET_KEY` as secrets there, mount a volume at `/app/jobs`, and put host-level authentication in front of it.
 
 ## Tests
 `python -m unittest test_app.py`

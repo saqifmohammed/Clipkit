@@ -1,0 +1,21 @@
+{
+  "name": "Clipkit",
+  "build": {
+    "dockerfile": "../Dockerfile",
+    "context": ".."
+  },
+  "forwardPorts": [7860],
+  "portsAttributes": {
+    "7860": {
+      "label": "Clipkit",
+      "onAutoForward": "notify"
+    }
+  },
+  "postStartCommand": "nohup python app.py > /tmp/clipkit.log 2>&1 &",
+  "remoteUser": "root",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python"]
+    }
+  }
+}
